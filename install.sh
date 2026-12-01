@@ -5,11 +5,12 @@
 #
 # 1. Installs the GitHub CLI (gh) into ~/.refokus/bin when it is missing or
 #    older than MIN_GH_VERSION.
-# 2. Logs gh in to github.com with the `repo` and `workflow` scopes.
-# 3. Downloads the refokus binary from the latest refokus-cli release with
+# 2. Installs jq JQ_VERSION into ~/.refokus/bin when no jq is on PATH.
+# 3. Logs gh in to github.com with the `repo` and `workflow` scopes.
+# 4. Downloads the refokus binary from the latest refokus-cli release with
 #    the user's own gh login (the repo is private) into ~/.refokus/bin.
-# 4. Adds ~/.refokus/bin to PATH in ~/.zprofile, once.
-# 5. Runs `refokus setup`.
+# 5. Adds ~/.refokus/bin to PATH in ~/.zprofile, once.
+# 6. Runs `refokus setup`.
 #
 # Every step is skipped when already done, so running it again is safe.
 # This script holds no token and reads none: gh keeps the login.
@@ -19,6 +20,7 @@
 set -euo pipefail
 
 readonly MIN_GH_VERSION="2.87.0"
+readonly JQ_VERSION="1.8.2"
 readonly CLI_REPO="refokus-agency/refokus-cli"
 readonly BIN_DIR="$HOME/.refokus/bin"
 readonly PROFILE="$HOME/.zprofile"
@@ -43,7 +45,7 @@ cleanup() {
   fi
 }
 
-# Prints the gh and refokus architecture names for this Mac, separated by a space.
+# Prints the gh/jq and refokus architecture names for this Mac, separated by a space.
 detect_arch() {
   [[ "$(uname -s)" == "Darwin" ]] || fail "This installer supports macOS only."
   local machine
@@ -121,6 +123,45 @@ ensure_gh() {
   fi
 }
 
+# Prints the version the jq on PATH reports, or nothing when there is none
+# or it does not run.
+jq_version() {
+  if command -v jq >/dev/null 2>&1; then
+    jq --version 2>/dev/null || true
+  fi
+}
+
+install_jq() {
+  local name="jq-macos-$1"
+  local base="https://github.com/jqlang/jq/releases/download/jq-$JQ_VERSION"
+
+  say "Installing jq $JQ_VERSION into $BIN_DIR"
+  curl -fsSL -o "$WORK_DIR/$name" "$base/$name" ||
+    fail "Could not download $name from the jq $JQ_VERSION release. Check your internet connection and run the installer again."
+  curl -fsSL -o "$WORK_DIR/jq-checksums.txt" "$base/sha256sum.txt" ||
+    fail "Could not download the checksums of the jq $JQ_VERSION release. Check your internet connection and run the installer again."
+  grep " $name\$" "$WORK_DIR/jq-checksums.txt" >"$WORK_DIR/jq-expected.txt" ||
+    fail "The jq $JQ_VERSION release has no checksum for $name. Install jq yourself (brew install jq) and run the installer again."
+  (cd "$WORK_DIR" && shasum -a 256 -c jq-expected.txt >/dev/null) ||
+    fail "The downloaded jq does not match its published checksum. Run the installer again; if it keeps failing, install jq yourself (brew install jq)."
+  chmod 755 "$WORK_DIR/$name"
+  mv -f "$WORK_DIR/$name" "$BIN_DIR/jq"
+}
+
+# Any jq on PATH that runs and reports a version is kept as it is.
+ensure_jq() {
+  local arch="$1" found
+  found="$(jq_version)"
+  if [[ -n "$found" ]]; then
+    say "Using $found at $(command -v jq)"
+    return
+  fi
+  install_jq "$arch"
+  hash -r
+  found="$(jq_version)"
+  [[ -n "$found" ]] || fail "The jq in $BIN_DIR did not report a version. Remove it and run the installer again."
+}
+
 # gh asks questions on the terminal; under `curl | bash` stdin is the script.
 require_terminal() {
   { : </dev/tty; } 2>/dev/null ||
@@ -167,9 +208,9 @@ ensure_path_in_profile() {
 }
 
 main() {
-  local arches gh_arch refokus_arch rest
+  local arches release_arch refokus_arch rest
   arches="$(detect_arch)"
-  gh_arch="${arches% *}"
+  release_arch="${arches% *}"
   refokus_arch="${arches#* }"
 
   # Use the login gh stores, never a token from the environment.
@@ -188,7 +229,9 @@ main() {
   WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/refokus-install.XXXXXX")"
   trap cleanup EXIT
 
-  ensure_gh "$gh_arch"
+  ensure_gh "$release_arch"
+  # jq names its macOS builds arm64 and amd64, as gh does.
+  ensure_jq "$release_arch"
   ensure_gh_login
   ensure_refokus "$refokus_arch"
   ensure_path_in_profile
