@@ -45,7 +45,7 @@ cleanup() {
   fi
 }
 
-# Prints the gh and refokus architecture names for this Mac, separated by a space.
+# Prints the gh/jq and refokus architecture names for this Mac, separated by a space.
 detect_arch() {
   [[ "$(uname -s)" == "Darwin" ]] || fail "This installer supports macOS only."
   local machine
@@ -132,18 +132,18 @@ jq_version() {
 }
 
 install_jq() {
-  local arch="$1" name="jq-macos-$1"
+  local name="jq-macos-$1"
   local base="https://github.com/jqlang/jq/releases/download/jq-$JQ_VERSION"
 
   say "Installing jq $JQ_VERSION into $BIN_DIR"
   curl -fsSL -o "$WORK_DIR/$name" "$base/$name" ||
-    fail "Could not download $name from the jq $JQ_VERSION release."
+    fail "Could not download $name from the jq $JQ_VERSION release. Check your internet connection and run the installer again."
   curl -fsSL -o "$WORK_DIR/jq-checksums.txt" "$base/sha256sum.txt" ||
-    fail "Could not download the checksums of the jq $JQ_VERSION release."
+    fail "Could not download the checksums of the jq $JQ_VERSION release. Check your internet connection and run the installer again."
   grep " $name\$" "$WORK_DIR/jq-checksums.txt" >"$WORK_DIR/jq-expected.txt" ||
-    fail "The jq $JQ_VERSION release has no checksum for $name."
+    fail "The jq $JQ_VERSION release has no checksum for $name. Install jq yourself (brew install jq) and run the installer again."
   (cd "$WORK_DIR" && shasum -a 256 -c jq-expected.txt >/dev/null) ||
-    fail "The downloaded jq does not match its published checksum."
+    fail "The downloaded jq does not match its published checksum. Run the installer again; if it keeps failing, install jq yourself (brew install jq)."
   chmod 755 "$WORK_DIR/$name"
   mv -f "$WORK_DIR/$name" "$BIN_DIR/jq"
 }
@@ -208,9 +208,9 @@ ensure_path_in_profile() {
 }
 
 main() {
-  local arches gh_arch refokus_arch rest
+  local arches release_arch refokus_arch rest
   arches="$(detect_arch)"
-  gh_arch="${arches% *}"
+  release_arch="${arches% *}"
   refokus_arch="${arches#* }"
 
   # Use the login gh stores, never a token from the environment.
@@ -229,9 +229,9 @@ main() {
   WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/refokus-install.XXXXXX")"
   trap cleanup EXIT
 
-  ensure_gh "$gh_arch"
+  ensure_gh "$release_arch"
   # jq names its macOS builds arm64 and amd64, as gh does.
-  ensure_jq "$gh_arch"
+  ensure_jq "$release_arch"
   ensure_gh_login
   ensure_refokus "$refokus_arch"
   ensure_path_in_profile
