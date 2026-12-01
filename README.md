@@ -19,16 +19,21 @@ already done, so running it again is safe:
    older than 2.87.0. It downloads the public release from
    [cli/cli](https://github.com/cli/cli/releases) and checks it against the
    release's published checksums. A newer `gh` you already have is reused.
-3. Logs `gh` in to github.com with the `repo` and `workflow` scopes
+3. Installs `jq` 1.8.2 into `~/.refokus/bin` when there is no `jq` on your
+   `PATH`. It downloads the binary for your Mac from
+   [jqlang/jq](https://github.com/jqlang/jq/releases) and checks it against
+   the release's published checksums. A `jq` you already have (Homebrew's,
+   or the one macOS 15 and later ship) is reused.
+4. Logs `gh` in to github.com with the `repo` and `workflow` scopes
    (`gh auth login --web`), or adds the missing scopes to an existing login
    (`gh auth refresh`).
-4. Downloads the `refokus` binary for your Mac from the latest
+5. Downloads the `refokus` binary for your Mac from the latest
    [refokus-cli](https://github.com/refokus-agency/refokus-cli) release into
    `~/.refokus/bin/refokus`. That repository is private, so the download uses
    your own `gh` login.
-5. Adds `~/.refokus/bin` to your `PATH` in `~/.zprofile`, once, under the
+6. Adds `~/.refokus/bin` to your `PATH` in `~/.zprofile`, once, under the
    comment `# Added by the Refokus installer`.
-6. Runs `refokus setup`.
+7. Runs `refokus setup`.
 
 Open a new Terminal window afterwards so `refokus` is on your `PATH`. Update
 the CLI later with `refokus update`.
@@ -39,6 +44,7 @@ the CLI later with `refokus update`.
 | ------------------------ | ------------------------------------------------ |
 | `~/.refokus/bin/refokus` | The Refokus CLI                                  |
 | `~/.refokus/bin/gh`      | The GitHub CLI, only when the installer added it |
+| `~/.refokus/bin/jq`      | jq, only when the installer added it             |
 | `~/.zprofile`            | Two lines that put `~/.refokus/bin` on `PATH`    |
 
 Your GitHub login is stored by `gh` (in the macOS keychain), never by this
