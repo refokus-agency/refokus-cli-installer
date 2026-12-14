@@ -34,9 +34,23 @@ already done, so running it again is safe:
 6. Adds `~/.refokus/bin` to your `PATH` in `~/.zprofile`, once, under the
    comment `# Added by the Refokus installer`.
 7. Runs `refokus setup`.
+8. When Claude Desktop is installed, downloads the refokus extension
+   (`refokus.mcpb`) from the same release into `~/.refokus/refokus.mcpb` and
+   opens it in Claude Desktop, which asks you to install it. The extension
+   gives Cowork the `refokus` tools. It bundles no program of its own: it
+   runs `~/.refokus/bin/refokus mcp`, so `refokus update` keeps it current.
+   Without Claude Desktop the installer skips this step and says so; install
+   Claude Desktop and run the installer again.
+9. Tells you to open Claude Desktop, start a task in Cowork and connect the
+   `~/Refokus` folder.
 
 Open a new Terminal window afterwards so `refokus` is on your `PATH`. Update
 the CLI later with `refokus update`.
+
+If Cowork has no `refokus` tools, double-click `~/.refokus/refokus.mcpb` to
+install the extension again. If Claude Desktop says the extension couldn't
+start because its command wasn't found, `~/.refokus/bin/refokus` is missing:
+run the installer again.
 
 ## What goes where
 
@@ -45,6 +59,7 @@ the CLI later with `refokus update`.
 | `~/.refokus/bin/refokus` | The Refokus CLI                                  |
 | `~/.refokus/bin/gh`      | The GitHub CLI, only when the installer added it |
 | `~/.refokus/bin/jq`      | jq, only when the installer added it             |
+| `~/.refokus/refokus.mcpb` | The refokus extension for Claude Desktop, only when Claude Desktop is installed |
 | `~/.zprofile`            | Two lines that put `~/.refokus/bin` on `PATH`    |
 
 Your GitHub login is stored by `gh` (in the macOS keychain), never by this
@@ -52,7 +67,9 @@ script. The script holds no token and ignores `GH_TOKEN` and `GITHUB_TOKEN`.
 
 ## Uninstall
 
-1. Delete the binaries: `rm -rf ~/.refokus/bin`
+1. Delete the binaries and the extension file:
+   `rm -rf ~/.refokus/bin ~/.refokus/refokus.mcpb`. In Claude Desktop,
+   remove the refokus extension under Settings > Extensions.
 2. Remove the two lines under `# Added by the Refokus installer` from
    `~/.zprofile`.
 3. Optional: log `gh` out with `gh auth logout --hostname github.com`.
