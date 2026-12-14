@@ -11,6 +11,11 @@
 #    the user's own gh login (the repo is private) into ~/.refokus/bin.
 # 5. Adds ~/.refokus/bin to PATH in ~/.zprofile, once.
 # 6. Runs `refokus setup`.
+# 7. When Claude Desktop is installed, downloads the refokus extension
+#    (refokus.mcpb) from the same release into ~/.refokus and opens it, so
+#    Cowork gets the refokus tools. The extension bundles no binary: it runs
+#    ~/.refokus/bin/refokus mcp. Without Claude Desktop the step is skipped.
+# 8. Tells the person to open Cowork with ~/Refokus connected.
 #
 # Every step is skipped when already done, so running it again is safe.
 # This script holds no token and reads none: gh keeps the login.
@@ -23,6 +28,8 @@ readonly MIN_GH_VERSION="2.87.0"
 readonly JQ_VERSION="1.8.2"
 readonly CLI_REPO="refokus-agency/refokus-cli"
 readonly BIN_DIR="$HOME/.refokus/bin"
+readonly EXTENSION="$HOME/.refokus/refokus.mcpb"
+readonly EXTENSION_ASSET="refokus.mcpb"
 readonly PROFILE="$HOME/.zprofile"
 readonly PATH_MARKER="# Added by the Refokus installer"
 # shellcheck disable=SC2016 # Written to ~/.zprofile as is, expanded there.
@@ -199,6 +206,33 @@ ensure_refokus() {
   mv -f "$WORK_DIR/$asset" "$BIN_DIR/refokus"
 }
 
+# True when Claude Desktop is installed, wherever Launch Services finds it.
+has_claude_desktop() {
+  open -Ra Claude >/dev/null 2>&1
+}
+
+# Downloads the extension once and opens it in Claude Desktop, whose dialog
+# asks the person to install it. Not fatal: refokus already works without it.
+ensure_extension() {
+  if ! has_claude_desktop; then
+    say "Claude Desktop is not installed, so the refokus extension for Cowork was skipped. Install Claude Desktop (https://claude.ai/download) and run this installer again."
+    return
+  fi
+  if [[ -f "$EXTENSION" ]]; then
+    say "The refokus extension was already downloaded to $EXTENSION. If Cowork has no refokus tools, double-click that file to install it in Claude Desktop."
+    return
+  fi
+  say "Downloading the refokus extension for Cowork from the latest $CLI_REPO release"
+  if ! gh release download --repo "$CLI_REPO" --pattern "$EXTENSION_ASSET" --dir "$WORK_DIR"; then
+    say "Could not download $EXTENSION_ASSET from $CLI_REPO, so the refokus extension was skipped. Run this installer again later."
+    return
+  fi
+  mv -f "$WORK_DIR/$EXTENSION_ASSET" "$EXTENSION"
+  say "Opening the refokus extension in Claude Desktop. Click Install in the dialog it shows."
+  open -a Claude "$EXTENSION" ||
+    say "Claude Desktop did not open the extension. Double-click $EXTENSION to install it."
+}
+
 ensure_path_in_profile() {
   if [[ -f "$PROFILE" ]] && grep -qF "$PATH_MARKER" "$PROFILE"; then
     return
@@ -236,10 +270,13 @@ main() {
   ensure_refokus "$refokus_arch"
   ensure_path_in_profile
 
-  cleanup
-  trap - EXIT
-  say "Running refokus setup. Open a new Terminal window afterwards to use \`refokus\`."
-  exec "$BIN_DIR/refokus" setup
+  say "Running refokus setup"
+  "$BIN_DIR/refokus" setup
+  # After setup, so the extension's tools find ~/Refokus ready.
+  ensure_extension
+
+  say "Done. Open a new Terminal window to use \`refokus\`."
+  say "To work with Claude: open Claude Desktop, start a task in Cowork and connect the folder ~/Refokus (Refokus in your home folder)."
 }
 
 # Everything above only defines functions, so bash has read the whole script
